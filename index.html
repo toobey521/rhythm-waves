@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>韵律波动 · 歌词音乐播放器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a12;
+    color: #eee;
+    font-family: 'Segoe UI', system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .container {
+    position: relative;
+    width: 960px;
+    max-width: 98vw;
+    background: linear-gradient(145deg, #12121e 0%, #1a1a2e 100%);
+    border-radius: 24px;
+    padding: 24px 30px 30px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.06);
+    max-height: 98vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-row {
+    display: flex;
+    gap: 16px;
+    min-height: 0;
+    flex-shrink: 0;
+  }
+
+  canvas#viz {
+    display: block;
+    width: 100%;
+    height: 340px;
+    border-radius: 16px;
+    background: #0d0d18;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  
+    .lyrics-header h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: #555;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+    .lyrics-header button {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    color: #555;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .lyrics-header button:hover { color: #aaa; border-color: rgba(255,255,255,0.12); }
+  
+        
+    
+  
+      
+    
+    
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #ccc;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .btn:hover { background: rgba(255,255,255,0.12); color: #fff; transform: scale(1.05); }
+  .btn:active { transform: scale(0.95); }
+  .btn.primary { background: linear-gradient(135deg, #6c5ce7, #a855f7); border-color: transparent; color: #fff; }
+  .btn.primary:hover { background: linear-gradient(135deg, #7c6cf7, #b865ff); }
+
+  input[type="file"] { display: none; }
+
+  .track-info { flex: 1; min-width: 100px; }
+  .track-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+  }
+  .track-artist { font-size: 11px; color: #888; margin-top: 1px; }
+
+  .time-info {
+    font-size: 12px;
+    color: #888;
+    font-variant-numeric: tabular-nums;
+    min-width: 80px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .volume-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .volume-wrap input[type="range"] {
+    width: 60px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    outline: none;
+  }
+  .volume-wrap input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #a855f7;
+    cursor: pointer;
+    box-shadow: 0 0 6px rgba(168,85,247,0.4);
+  }
+
+  .viz-mode { display: flex; gap: 4px; flex-shrink: 0; }
+  .viz-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #555;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .viz-btn.active { background: rgba(168,85,247,0.15); border-color: #a855f7; color: #c084fc; }
+  .viz-btn:hover { color: #999; }
+
+  .progress-wrap {
+    width: 100%;
+    height: 5px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    margin-top: 10px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #6c5ce7, #a855f7, #ec4899);
+    border-radius: 3px;
+    transition: width 0.1s linear;
+    position: relative;
+  }
+  .progress-bar::after {
+    content: '';
+    position: absolute;
+    right: -5px; top: -4px;
+    width: 12px; height: 12px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(168,85,247,0.5);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .progress-wrap:hover .progress-bar::after { opacity: 1; }
+
+  .drop-zone {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,10,18,0.88);
+    border-radius: 24px;
+    z-index: 10;
+    transition: opacity 0.4s;
+    backdrop-filter: blur(8px);
+  }
+  .drop-zone.hidden { opacity: 0; pointer-events: none; }
+  .drop-zone .icon { font-size: 44px; margin-bottom: 10px; }
+  .drop-zone p { font-size: 15px; color: #888; }
+  .drop-zone .sub { font-size: 12px; color: #555; margin-top: 4px; }
+  .drop-zone .upload-btn {
+    margin-top: 14px; padding: 8px 24px; border-radius: 10px;
+    border: 1px solid rgba(168,85,247,0.3);
+    background: rgba(168,85,247,0.1);
+    color: #c084fc; cursor: pointer; font-size: 13px;
+    transition: all 0.2s;
+  }
+  .drop-zone .upload-btn:hover { background: rgba(168,85,247,0.2); }
+  .drop-zone.dragover { border-color: #a855f7; background: rgba(168,85,247,0.12); }
+
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(168,85,247,0.4); }
+    100% { box-shadow: 0 0 0 18px rgba(168,85,247,0); }
+  }
+  .btn.playing { animation: pulse-ring 1.5s infinite; }
+
+  .samples { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+  .samples span { font-size: 10px; color: #444; }
+  .sample-btn {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+    color: #555; padding: 2px 8px; border-radius: 5px; font-size: 10px;
+    cursor: pointer; transition: all 0.12s;
+  }
+  .sample-btn:hover { color: #999; border-color: rgba(255,255,255,0.1); }
+
+        
+  @media (max-width: 750px) {
+    .container { padding: 14px; }
+    .top-row { flex-direction: column; }
+    canvas#viz { width: 100%; height: 200px; }
+        .controls { gap: 8px; }
+    .viz-mode { margin-left: 0; }
+    .track-name { max-width: 120px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">🎵</div>
+    <p>拖放音乐文件到这里</p>
+    <div class="sub">自动提取文件内嵌歌词（ID3v2 / MP4 元数据）</div>
+    <label class="upload-btn" id="dropUploadBtn">选择文件</label>
+  </div>
+
+  <div class="top-row">
+    <canvas id="viz"></canvas>
+
+  </div>
+
+  <input type="file" id="fileInput" accept="audio/*,video/mp4">
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="controls">
+    <label class="btn" id="fileLabel" title="选择音频文件">📁</label>
+    <button class="btn primary" id="playBtn" title="播放/暂停">▶</button>
+    <div class="track-info">
+      <div class="track-name" id="trackName">未选择文件</div>
+      <div class="track-artist" id="trackArtist">
+        拖放或点击 📁 选择音乐
+      </div>
+    </div>
+    <div class="time-info">
+      <span id="timeCurrent">0:00</span> / <span id="timeTotal">0:00</span>
+    </div>
+    <div class="volume-wrap">
+      <span style="font-size:13px;">🔊</span>
+      <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.7">
+    </div>
+    <div class="viz-mode">
+      <button class="viz-btn active" data-mode="0">频谱</button>
+      <button class="viz-btn" data-mode="1">波浪</button>
+      <button class="viz-btn" data-mode="2">环形</button>
+      <button class="viz-btn" data-mode="3">粒子</button>
+    </div>
+  </div>
+
+  <div class="samples" id="sampleTracks"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  Audio Engine
+// ═══════════════════════════════════════════════════════════
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let source = null;
+let analyser = audioCtx.createAnalyser();
+analyser.fftSize = 256;
+
+let gainNode = audioCtx.createGain();
+gainNode.gain.value = 0.7;
+analyser.connect(gainNode);
+gainNode.connect(audioCtx.destination);
+
+const bufferLength = analyser.frequencyBinCount;
+const timeData = new Uint8Array(bufferLength);
+const freqData = new Uint8Array(bufferLength);
+
+let audioBuffer = null;
+let audioSrc = null;
+let isPlaying = false;
+let startTime = 0;
+let pausedAt = 0;
+let currentFile = null;
+let animationId = null;
+
+// ─── DOM ─────────────────────────────────────────────────────
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+const playBtn = document.getElementById('playBtn');
+const fileInput = document.getElementById('fileInput');
+const fileLabel = document.getElementById('fileLabel');
+const trackName = document.getElementById('trackName');
+const trackArtist = document.getElementById('trackArtist');
+const timeCurrent = document.getElementById('timeCurrent');
+const timeTotal = document.getElementById('timeTotal');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const volumeSlider = document.getElementById('volumeSlider');
+const dropZone = document.getElementById('dropZone');
+const dropUploadBtn = document.getElementById('dropUploadBtn');
+const sampleTracks = document.getElementById('sampleTracks');
+
+let currentMode = 0;
+
+// ═══════════════════════════════════════════════════════════
+//  Embedded Lyrics Extractor (ID3v2 + MP4 metadata)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Read a synchsafe integer from ID3v2 header (4 bytes).
+ * Each byte uses only 7 bits; MSB is always 0.
+ */
+function readSynchSafe(data, offset) {
+  return (
+    ((data[offset]     & 0x7f) << 21) |
+    ((data[offset + 1] & 0x7f) << 14) |
+    ((data[offset + 2] & 0x7f) <<  7) |
+    ( data[offset + 3] & 0x7f)
+  );
+}
+
+/** Decode string from ID3 text encoding byte */
+function decodeID3Text(data, offset, length, encoding) {
+  if (length <= 0) return '';
+  const slice = data.slice(offset, offset + length);
+  try {
+    switch (encoding) {
+      case 0: // ISO-8859-1
+        return new TextDecoder('latin1').decode(slice);
+      case 1: // UTF-16 with BOM
+      case 2: // UTF-16BE
+        const dec = new TextDecoder(encoding === 1 ? 'utf-16' : 'utf-16be');
+        return dec.decode(slice);
+      case 3: // UTF-8
+        return new TextDecoder('utf-8').decode(slice);
+      default:
+        return new TextDecoder('utf-8').decode(slice);
+    }
+  } catch(e) {
+    return new TextDecoder('utf-8').decode(slice);
+  }
+}
+
+/** Parse ID3v2 tags from an ArrayBuffer — extract USLT (lyrics) frames */
+function parseID3v2Lyrics(buf) {
+  const data = new Uint8Array(buf);
+  if (data.length < 10) return null;
+
+  // Check ID3v2 header
+  const id3 = String.fromCharCode(data[0], data[1], data[2]);
+  if (id3 !== 'ID3') return null;
+
+  const majorVer = data[3];
+  const minorVer = data[4];
+  // Header size (synchsafe) — does not include the 10-byte header
+  const headerSize = readSynchSafe(data, 6);
+  const tagEnd = 10 + headerSize;
+
+  let offset = 10;
+  const lyrics = [];
+
+  // Frame ID size: ID3v2.2 uses 3-byte IDs, v2.3+ uses 4-byte IDs
+  const frameIdLen = majorVer === 2 ? 3 : 4;
+
+  while (offset + frameIdLen + 4 <= tagEnd) {
+    // Read frame ID
+    let frameId = '';
+    for (let i = 0; i < frameIdLen; i++) {
+      const c = data[offset + i];
+      if (c === 0) break; // padding
+      frameId += String.fromCharCode(c);
+    }
+    if (!frameId || /^\s*$/.test(frameId)) break; // padding
+
+    offset += frameIdLen;
+
+    let frameSize;
+
+    if (majorVer === 2) {
+      // ID3v2.2: 3-byte big-endian size
+      frameSize = (data[offset] << 16) | (data[offset + 1] << 8) | data[offset + 2];
+      offset += 3;
+    } else {
+      // ID3v2.3+: 4-byte synchsafe or big-endian (v2.3)
+      if (majorVer === 3) {
+        frameSize = (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
+      } else {
+        frameSize = readSynchSafe(data, offset);
+      }
+      offset += 4;
+      offset += 2; // skip frame flags
+    }
+
+    // USLT = Unsynchronized Lyrics (v2.3+), ULT = lyrics (v2.2)
+    const isLyrics = (frameId === 'USLT') || (frameId === 'ULT');
+
+    if (isLyrics && frameSize > 4) {
+      const encoding = data[offset];
+      // 3 bytes language
+      const lang = String.fromCharCode(data[offset + 1], data[offset + 2], data[offset + 3]);
+
+      // Find null terminator after content descriptor
+      let descEnd = offset + 4;
+      if (encoding === 0 || encoding === 3) {
+        // Null-terminated (1 byte per char)
+        while (descEnd < offset + frameSize && data[descEnd] !== 0) descEnd++;
+        descEnd = Math.min(descEnd + 1, offset + frameSize);
+      } else {
+        // UTF-16 null-terminated (2 bytes)
+        while (descEnd + 1 < offset + frameSize && !(data[descEnd] === 0 && data[descEnd + 1] === 0)) descEnd += 2;
+        descEnd = Math.min(descEnd + 2, offset + frameSize);
+      }
+
+      const textLen = offset + frameSize - descEnd;
+      if (textLen > 0) {
+        const text = decodeID3Text(data, descEnd, textLen, encoding);
+        if (text && text.trim()) {
+          lyrics.push(text.trim());
+        }
+      }
+    }
+
+    offset += frameSize;
+  }
+
+  return lyrics.length > 0 ? lyrics : null;
+}
+
+/** Parse MP4/iTunes metadata — extract ©lyr box */
+function parseMP4Lyrics(buf) {
+  const data = new Uint8Array(buf);
+  let offset = 0;
+
+  // Helper: read a 4-char box type
+  function readBoxType(at) {
+    return String.fromCharCode(data[at], data[at+1], data[at+2], data[at+3]);
+  }
+
+  // Helper: read big-endian 32-bit size
+  function read32(at) {
+    return (data[at] << 24) | (data[at+1] << 16) | (data[at+2] << 8) | data[at+3];
+  }
+
+  // Helper: recursively search for a box path
+  function findBox(at, limit, ...path) {
+    if (path.length === 0) return null;
+    const target = path[0];
+    while (at + 8 <= limit) {
+      const size = read32(at);
+      if (size < 8) break;
+      const type = readBoxType(at + 4);
+      if (type === target) {
+        if (path.length === 1) {
+          return { at, size, type };
+        }
+        // Recurse inside this box (skip header)
+        const inner = findBox(at + 8, at + size, ...path.slice(1));
+        if (inner) return inner;
+      }
+      at += size;
+    }
+    return null;
+  }
+
+  try {
+    // Find moov.udta.meta.ilst.©lyr
+    const moov = findBox(offset, data.length, 'moov');
+    if (!moov) return null;
+
+    const udta = findBox(moov.at + 8, moov.at + moov.size, 'udta');
+    if (!udta) return null;
+
+    const meta = findBox(udta.at + 8, udta.at + udta.size, 'meta');
+    if (!meta) {
+      // Also try without 'meta' container (some MP4s differ)
+      const ilst = findBox(udta.at + 8, udta.at + udta.size, 'ilst');
+      if (!ilst) return null;
+
+      const lyr = findBox(ilst.at + 8, ilst.at + ilst.size, '\xa9lyr');
+      if (!lyr) return null;
+
+      return extractMP4LyricData(data, lyr);
+    }
+
+    const ilst = findBox(meta.at + 12, meta.at + meta.size, 'ilst'); // skip meta header (4+4+4)
+    if (!ilst) return null;
+
+    const lyr = findBox(ilst.at + 8, ilst.at + ilst.size, '\xa9lyr');
+    if (!lyr) return null;
+
+    return extractMP4LyricData(data, lyr);
+  } catch(e) {
+    return null;
+  }
+}
+
+/** Extract the text value from a ©lyr data box (inside ilst -> data) */
+function extractMP4LyricData(data, lyrBox) {
+  // Inside ©lyr box, there's a 'data' box with:
+  // 4 bytes size, 4 bytes 'data', 4 bytes type+locale, then the actual text
+  const innerOffset = lyrBox.at + 8;
+  const innerLimit = lyrBox.at + lyrBox.size;
+
+  if (innerOffset + 16 > innerLimit) return null;
+
+  // Read the data box size and type
+  const dsize = read32(innerOffset);
+  const dtype = String.fromCharCode(data[innerOffset+4], data[innerOffset+5], data[innerOffset+6], data[innerOffset+7]);
+  if (dtype !== 'data') return null;
+
+  // Skip 4 bytes (type indicator + locale)
+  const textStart = innerOffset + 12;
+  const textLen = Math.min(innerOffset + dsize, innerLimit) - textStart;
+  if (textLen <= 0) return null;
+
+  const slice = data.slice(textStart, textStart + textLen);
+  let text = new TextDecoder('utf-8').decode(slice).trim();
+
+  // Also try utf-16
+  if (!text || text.length < 3) {
+    text = new TextDecoder('utf-16be').decode(slice).trim();
+  }
+
+  return text || null;
+}
+
+/** Main entry: try all metadata extractors on a file's ArrayBuffer */
+
+// ─── Canvas resize ───────────────────────────────────────────
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ─── Audio loading ───────────────────────────────────────────
+async function loadAudio(file) {
+  const arrayBuffer = await file.arrayBuffer();
+  audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+  currentFile = file;
+
+  const name = file.name.replace(/\.[^.]+$/, '').slice(0, 36);
+  trackName.textContent = name;
+  trackArtist.textContent = `${(audioBuffer.duration / 60).toFixed(0)}:${String(Math.floor(audioBuffer.duration % 60)).padStart(2,'0')} · ${(arrayBuffer.byteLength / 1024 / 1024).toFixed(1)}MB`;
+
+  dropZone.classList.add('hidden');
+  stopPlayback();
+  isPlaying = false;
+  playBtn.textContent = '▶';
+  playBtn.classList.remove('playing');
+  pausedAt = 0;
+  timeCurrent.textContent = '0:00';
+
+  // Try to extract embedded lyrics from the raw file
+  renderSamples();
+}
+
+function stopPlayback() {
+  if (audioSrc) {
+    try { audioSrc.stop(); } catch(e) {}
+    audioSrc.disconnect();
+    audioSrc = null;
+  }
+  if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
+}
+
+function startPlayback(fromTime = 0) {
+  if (!audioBuffer) return;
+  stopPlayback();
+  audioSrc = audioCtx.createBufferSource();
+  audioSrc.buffer = audioBuffer;
+  audioSrc.connect(analyser);
+  audioSrc.start(0, fromTime);
+  startTime = audioCtx.currentTime - fromTime;
+  isPlaying = true;
+  playBtn.textContent = '⏸';
+  playBtn.classList.add('playing');
+  pausedAt = 0;
+  animate();
+}
+
+function pausePlayback() {
+  if (!isPlaying || !audioSrc) return;
+  pausedAt = audioCtx.currentTime - startTime;
+  stopPlayback();
+  isPlaying = false;
+  playBtn.textContent = '▶';
+  playBtn.classList.remove('playing');
+}
+
+function togglePlay() {
+  if (!audioBuffer) { fileInput.click(); return; }
+  if (isPlaying) { pausePlayback(); }
+  else { startPlayback(pausedAt > 0 ? pausedAt : 0); }
+}
+
+function seekTo(percent) {
+  if (!audioBuffer) return;
+  const wasPlaying = isPlaying;
+  const targetTime = percent * audioBuffer.duration;
+  pausePlayback();
+  pausedAt = targetTime;
+  if (wasPlaying) startPlayback(targetTime);
+  else timeCurrent.textContent = formatTime(targetTime);
+}
+
+function formatTime(t) {
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// ─── Animation Loop ──────────────────────────────────────────
+// ─── Shared background — deep ambient glow ──────────────────
+function drawAmbient(w, h, energy, bassEnergy) {
+  // Radial glow that pulses with overall energy
+  const glow = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w * 0.6);
+  const hue = 260 + bassEnergy * 30;
+  glow.addColorStop(0, `hsla(${hue}, 70%, 50%, ${0.04 + energy * 0.06})`);
+  glow.addColorStop(0.5, `hsla(${hue + 20}, 60%, 40%, ${0.02 + energy * 0.03})`);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  
+  // Subtle vignette
+  const vig = ctx.createRadialGradient(w/2, h/2, w*0.3, w/2, h/2, w*0.8);
+  vig.addColorStop(0, 'transparent');
+  vig.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function animate() {
+  if (!isPlaying && pausedAt === 0) {
+    drawIdle();
+    animationId = requestAnimationFrame(animate);
+    return;
+  }
+  if (!analyser) { animationId = requestAnimationFrame(animate); return; }
+
+  analyser.getByteTimeDomainData(timeData);
+  analyser.getByteFrequencyData(freqData);
+
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+  ctx.clearRect(0, 0, w, h);
+
+  // ── Compute energies ──
+  let sum = 0;
+  for (let i = 0; i < bufferLength; i++) {
+    const d = Math.abs(timeData[i] - 128);
+    sum += d;
+  }
+  const rawEnergy = sum / bufferLength / 128 * 2.5;
+  smoothEnergy += (rawEnergy - smoothEnergy) * 0.2;
+  const energy = smoothEnergy;
+
+  // Bass energy
+  let bassSum = 0;
+  for (let i = 0; i < 6; i++) bassSum += freqData[i] || 0;
+  const bassRaw = bassSum / 6 / 256;
+  const bassEnergy = bassRaw;
+
+  // Beat detection
+  const isBeat = detectBeat(energy);
+  if (isBeat) { beatFlash = 1; }
+  beatFlash *= 0.88; // decay
+
+  // ── Draw ──
+  drawAmbient(w, h, energy, bassEnergy);
+
+  switch (currentMode) {
+    case 0: drawSpectrum(w, h, energy, bassEnergy, isBeat); break;
+    case 1: drawWave(w, h, energy, bassEnergy, isBeat); break;
+    case 2: drawCircle(w, h, energy, bassEnergy, isBeat); break;
+    case 3: drawParticles(w, h, energy, bassEnergy, isBeat); break;
+  }
+
+  if (isPlaying) {
+    const elapsed = audioCtx.currentTime - startTime;
+    const pct = Math.min(elapsed / audioBuffer.duration, 1);
+    progressBar.style.width = `${pct * 100}%`;
+    timeCurrent.textContent = formatTime(elapsed);
+    timeTotal.textContent = formatTime(audioBuffer.duration);
+    if (pct >= 1) {
+      stopPlayback();
+      isPlaying = false;
+      playBtn.textContent = '▶';
+      playBtn.classList.remove('playing');
+      return;
+    }
+    animationId = requestAnimationFrame(animate);
+  } else if (pausedAt > 0) {
+    animationId = requestAnimationFrame(animate);
+  }
+}
+
+// ─── Visualization modes ─────────────────────────────────────
+// ═══════════════════════════════════════════════════════════
+//  MODE 0: 频谱 — 韵律水柱 (Frequency waterfall)
+//  Each bar = fluid column rising & falling with its freq band
+//  Colors flow from bass (warm) → treble (cool)
+// ═══════════════════════════════════════════════════════════
+function drawSpectrum(w, h, energy, bassEnergy, isBeat) {
+  const bars = 64;
+  const step = Math.floor(freqData.length / bars);
+  const barW = w / bars;
+  const gap = 1.5;
+  const effectiveW = barW - gap;
+
+  // Smooth bar heights with lerp for fluid motion
+  for (let i = 0; i < bars; i++) {
+    let val = 0;
+    for (let j = 0; j < step; j++) val += freqData[i * step + j] || 0;
+    val = val / step / 256;
+    // Lerp toward target — creates fluid "water" feel
+    smoothBars[i] += (val - smoothBars[i]) * 0.25;
+  }
+
+  // Draw flowing bars
+  for (let i = 0; i < bars; i++) {
+    const norm = smoothBars[i];
+    const barH = norm * h * 0.88;
+    if (barH < 0.5) continue;
+    const x = i * barW;
+
+    // Color: 5x rainbow cycles — each bar gets wildly varied hue
+    const freqRatio = i / bars;
+    const hue = ((1 - freqRatio) * 360 * 5 + bassEnergy * 30) % 360;
+    const sat = 60 + norm * 40 + Math.sin(freqRatio * 20) * 15;
+    const lit = 35 + norm * 35 + bassEnergy * 8;
+
+    // Soft glow
+    ctx.shadowColor = `hsla(${hue}, ${sat}%, 55%, ${norm * 0.4})`;
+    ctx.shadowBlur = 8 + norm * 16;
+
+    // Rounded bar
+    const bh = Math.max(1.5, barH);
+    const r = Math.min(2.5, effectiveW / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, h - bh);
+    ctx.lineTo(x + effectiveW - r, h - bh);
+    ctx.quadraticCurveTo(x + effectiveW, h - bh, x + effectiveW, h - bh + r);
+    ctx.lineTo(x + effectiveW, h - r);
+    ctx.quadraticCurveTo(x + effectiveW, h, x + effectiveW - r, h);
+    ctx.lineTo(x + r, h);
+    ctx.quadraticCurveTo(x, h, x, h - r);
+    ctx.lineTo(x, h - bh + r);
+    ctx.quadraticCurveTo(x, h - bh, x + r, h - bh);
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${hue}, ${sat}%, ${lit}%)`;
+    ctx.fill();
+
+    // Gentle top glow on stronger bars
+    if (norm > 0.12) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `hsla(${hue}, 90%, 75%, ${norm * 0.3})`;
+      ctx.fillRect(x + 1, h - bh - 0.5, effectiveW - 2, 1.5);
+    }
+  }
+  ctx.shadowBlur = 0;
+
+  // Beat pulse — brief full-width flash matching rhythm
+  if (beatFlash > 0.1) {
+    ctx.fillStyle = `rgba(255,200,255,${beatFlash * 0.08})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MODE 1: 波浪 — 舒缓韵律波 (Gentle rhythm waves)
+//  Multiple sine-wave layers modulated by audio data
+//  Smooth, flowing curves — amplitude driven by energy
+// ═══════════════════════════════════════════════════════════
+function drawWave(w, h, energy, bassEnergy, isBeat) {
+  const len = timeData.length;
+  const midY = h / 2;
+  const time = performance.now() / 1000;
+
+  // Multi-layer sine waves — smooth curves modulated by audio
+  const waveLayers = [
+    { amp: 40 + energy * 60, freq: 1.2, speed: 0.6, hue: 280, offset: 0, width: 3 },
+    { amp: 30 + energy * 50, freq: 1.8, speed: 0.9, hue: 320, offset: 1.8, width: 2.5 },
+    { amp: 25 + energy * 40, freq: 2.5, speed: 0.5, hue: 260, offset: 0.9, width: 2 },
+    { amp: 20 + energy * 35, freq: 3.2, speed: 1.1, hue: 340, offset: 2.7, width: 1.8 },
+    { amp: 15 + energy * 30, freq: 1.5, speed: 0.4, hue: 300, offset: 3.5, width: 1.5 },
+    { amp: 35 + energy * 45, freq: 2.0, speed: 0.7, hue: 240, offset: 4.2, width: 2.2 },
+  ];
+
+  // Background ambient glow
+  const glow = ctx.createRadialGradient(w/2, midY, 0, w/2, midY, h * 0.6);
+  glow.addColorStop(0, `hsla(280, 60%, 50%, ${0.04 + energy * 0.06})`);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Draw each wave layer
+  for (const wave of waveLayers) {
+    ctx.beginPath();
+    const alpha = 0.25 + energy * 0.5 + bassEnergy * 0.15;
+    ctx.strokeStyle = `hsla(${wave.hue}, 75%, ${55 + energy * 15}%, ${alpha})`;
+    ctx.lineWidth = wave.width + energy * 1.5;
+    ctx.shadowColor = `hsla(${wave.hue}, 75%, 60%, ${alpha * 0.4})`;
+    ctx.shadowBlur = 10 + energy * 12;
+
+    ctx.moveTo(0, midY);
+    for (let x = 0; x <= w; x += 2) {
+      const pct = x / w;
+      // Audio modulation: timeData deviation adds organic warble
+      const idx = Math.floor(pct * len);
+      const dv = ((timeData[idx] || 128) - 128) / 128;
+      // Smooth sine wave + audio modulation
+      const baseWave = Math.sin(pct * wave.freq * Math.PI * 2 + time * wave.speed + wave.offset);
+      const y = midY + baseWave * wave.amp + dv * 15 * energy;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Soft ribbon fill between outermost wave layers
+  ctx.shadowBlur = 0;
+  const outer1 = waveLayers[0];
+  const outer2 = waveLayers[waveLayers.length - 1];
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 2) {
+    const pct = x / w;
+    const idx = Math.floor(pct * len);
+    const dv = ((timeData[idx] || 128) - 128) / 128;
+    const y1 = midY + Math.sin(pct * outer1.freq * Math.PI * 2 + time * outer1.speed + outer1.offset) * outer1.amp + dv * 15 * energy;
+    if (x === 0) ctx.moveTo(x, y1);
+    else ctx.lineTo(x, y1);
+  }
+  for (let x = w; x >= 0; x -= 2) {
+    const pct = x / w;
+    const idx = Math.floor(pct * len);
+    const dv = ((timeData[idx] || 128) - 128) / 128;
+    const y2 = midY + Math.sin(pct * outer2.freq * Math.PI * 2 + time * outer2.speed + outer2.offset) * outer2.amp + dv * 15 * energy;
+    ctx.lineTo(x, y2);
+  }
+  ctx.closePath();
+  const ribbonGrad = ctx.createLinearGradient(0, 0, 0, h);
+  ribbonGrad.addColorStop(0, `hsla(280, 60%, 60%, ${0.04 + energy * 0.06})`);
+  ribbonGrad.addColorStop(0.5, `hsla(300, 50%, 50%, ${0.06 + energy * 0.08})`);
+  ribbonGrad.addColorStop(1, `hsla(260, 60%, 60%, ${0.04 + energy * 0.06})`);
+  ctx.fillStyle = ribbonGrad;
+  ctx.fill();
+
+  // Mirror reflection bottom
+  ctx.save();
+  ctx.translate(0, h);
+  ctx.scale(1, -0.2);
+  for (const wave of waveLayers.slice(0, 3)) {
+    ctx.beginPath();
+    const alpha = (0.15 + energy * 0.2) * 0.25;
+    ctx.strokeStyle = `hsla(${wave.hue}, 60%, 55%, ${alpha})`;
+    ctx.lineWidth = 1;
+    ctx.moveTo(0, midY);
+    for (let x = 0; x <= w; x += 3) {
+      const pct = x / w;
+      const idx = Math.floor(pct * len);
+      const dv = ((timeData[idx] || 128) - 128) / 128;
+      const y = midY + Math.sin(pct * wave.freq * Math.PI * 2 + time * wave.speed + wave.offset) * wave.amp * 0.5 + dv * 8 * energy;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.shadowBlur = 0;
+
+  // Gentle pulse on beat
+  if (beatFlash > 0.1) {
+    const pr = Math.min(w, h) * 0.2 + beatFlash * 40;
+    ctx.beginPath();
+    ctx.arc(w/2, midY, pr, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255,200,255,${beatFlash * 0.08})`;
+    ctx.lineWidth = 1 + beatFlash * 3;
+    ctx.stroke();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  MODE 2: 环形 — 频率呼吸环 (Frequency breathing ring)
+//  Ring expands/contracts with frequency bands
+//  Color wheel rotates with musical energy
+// ═══════════════════════════════════════════════════════════
+function drawCircle(w, h, energy, bassEnergy, isBeat) {
+  const cx = w / 2, cy = h / 2;
+  const baseR = Math.min(w, h) * 0.25;
+  const count = Math.min(bufferLength, 128);
+  const step = Math.floor(bufferLength / count);
+
+  // ── Build frequency ring points ──
+  const points = [];
+  let sumVal = 0;
+  for (let i = 0; i < count; i++) {
+    let val = 0;
+    for (let j = 0; j < step; j++) val += freqData[i * step + j] || 0;
+    val = val / step / 256;
+    sumVal += val;
+    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
+    const r = baseR + val * (Math.min(w, h) * 0.18) + (isBeat ? 8 : 0);
+    points.push({
+      x: cx + Math.cos(angle) * r,
+      y: cy + Math.sin(angle) * r,
+      val, angle
+    });
+  }
+  const avgVal = sumVal / count;
+
+  // ── Inner glow that breathes with energy ──
+  const breatheR = baseR * (0.3 + avgVal * 0.6 + bassEnergy * 0.15);
+  const innerGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, breatheR * 2);
+  const breatheHue = 270 + avgVal * 60 + bassEnergy * 30;
+  innerGlow.addColorStop(0, `hsla(${breatheHue}, 80%, 60%, ${0.08 + energy * 0.1})`);
+  innerGlow.addColorStop(0.5, `hsla(${breatheHue + 20}, 70%, 50%, ${0.04 + energy * 0.05})`);
+  innerGlow.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  ctx.arc(cx, cy, breatheR * 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = innerGlow;
+  ctx.fill();
+
+  // ── Draw the frequency ring ──
+  // Fill
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  const fillHue = 270 + avgVal * 50 + bassEnergy * 20;
+  ctx.fillStyle = `hsla(${fillHue}, 75%, 55%, ${0.08 + avgVal * 0.12})`;
+  ctx.fill();
+
+  // Stroke with glow
+  ctx.shadowColor = `hsla(${fillHue + 10}, 80%, 60%, ${0.2 + energy * 0.2})`;
+  ctx.shadowBlur = 12 + energy * 15;
+  ctx.strokeStyle = `hsla(${fillHue + 10}, 80%, 60%, ${0.3 + energy * 0.25})`;
+  ctx.lineWidth = 1.5 + energy * 1.5;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // ── Ring dots at frequency peaks ──
+  for (let i = 0; i < count; i += 2) {
+    const p = points[i];
+    if (p.val < 0.05) continue;
+    const dotHue = 270 + p.val * 80;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 1 + p.val * 3, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${dotHue}, 85%, 65%, ${0.3 + p.val * 0.5})`;
+    ctx.fill();
+  }
+
+  // ── Center core pulsing on beat ──
+  const coreR = 3 + bassEnergy * 10 + (isBeat ? 6 : 0);
+  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 2);
+  core.addColorStop(0, `rgba(255,230,255,${0.4 + bassEnergy * 0.3})`);
+  core.addColorStop(0.3, `hsla(${fillHue}, 80%, 70%, ${0.2 + bassEnergy * 0.2})`);
+  core.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  ctx.arc(cx, cy, coreR * 2, 0, Math.PI * 2);
+  ctx.fillStyle = core;
+  ctx.fill();
+
+  // Bright center point
+  ctx.shadowColor = `rgba(255,255,255,${0.5 + bassEnergy * 0.3})`;
+  ctx.shadowBlur = 15 + bassEnergy * 15;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 1.5 + bassEnergy * 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255,255,255,${0.5 + bassEnergy * 0.3})`;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ─── Smooth state & beat detection ────────────────────────────
+// Smoothed bar heights for fluid spectrum
+let smoothBars = new Float32Array(64);
+// Beat detection
+let beatEnergy = 0, beatFlash = 0;
+let beatHistory = [];
+const BEAT_HISTORY = 43; // ~1 second at 43 fps
+function detectBeat(currentEnergy) {
+  beatHistory.push(currentEnergy);
+  if (beatHistory.length > BEAT_HISTORY) beatHistory.shift();
+  const avg = beatHistory.reduce((a,b)=>a+b,0) / beatHistory.length;
+  return currentEnergy > avg * 1.35 && currentEnergy > 0.15;
+}
+
+// Particles for mode 3
+let particles = [];
+let PARTICLE_VELOCITIES = [];
+let comboType = 0;
+let comboIntensity = 0;
+
+// Ring angle
+let ringAngle = 0;
+
+// Global smoothed energy
+let smoothEnergy = 0;
+
+// Wave trail for mode 1
+// ═══════════════════════════════════════════════════════════
+//  MODE 3: 萤火 — 萤火虫粒子 (Firefly particles)
+//  Full-canvas range, organic floating, 5 beat combos
+//  Each beat triggers a different pattern formation
+// ═══════════════════════════════════════════════════════════
+const COMBO_MODES = ['ring','burst','vortex','cluster','ripple'];
+function initParticles(w, h) {
+  if (particles.length > 0) return;
+  const n = 220;
+  for (let i = 0; i < n; i++) {
+    const p = {
+      // Spread across full canvas
+      x: Math.random() * w,
+      y: Math.random() * h,
+      // Wander anchor point (slowly drifts)
+      anchorX: Math.random() * w,
+      anchorY: Math.random() * h,
+      anchorSpeedX: (Math.random() - 0.5) * 0.15,
+      anchorSpeedY: (Math.random() - 0.5) * 0.15,
+      // Firefly glow
+      size: 1.5 + Math.random() * 2.5,
+      glowPhase: Math.random() * Math.PI * 2,
+      glowSpeed: 0.5 + Math.random() * 1.5,
+      // Color — full spectrum, each firefly unique
+      hue: Math.random() * 360,
+      sat: 70 + Math.random() * 30,
+      lit: 55 + Math.random() * 25,
+      // Organic motion params
+      phase: Math.random() * Math.PI * 2,
+      freqX: 0.3 + Math.random() * 0.8,
+      freqY: 0.3 + Math.random() * 0.8,
+      ampX: 8 + Math.random() * 20,
+      ampY: 8 + Math.random() * 20,
+      // Beat combo offset (based on index for pattern formation)
+      i: i,
+      // Current position modified by beat combo
+      comboOffX: 0, comboOffY: 0,
+    };
+    particles.push(p);
+    PARTICLE_VELOCITIES.push({ vx: 0, vy: 0 });
+  }
+}
+
+function drawParticles(w, h, energy, bassEnergy, isBeat) {
+  initParticles(w, h);
+  const n = particles.length;
+
+  // ── Beat combo trigger ──
+  if (isBeat && bassEnergy > 0.2) {
+    comboType = Math.floor(Math.random() * COMBO_MODES.length);
+    comboIntensity = 1;
+  }
+  comboIntensity *= 0.92; // decay
+
+  // ── Update each particle ──
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+    const v = PARTICLE_VELOCITIES[i];
+    const freqIdx = Math.floor((i / n) * bufferLength);
+    const freqVal = freqData[freqIdx] / 256;
+    const t = performance.now() / 1000;
+
+    // Wander anchor point slowly
+    p.anchorX += p.anchorSpeedX + (Math.random() - 0.5) * 0.3;
+    p.anchorY += p.anchorSpeedY + (Math.random() - 0.5) * 0.3;
+    // Keep within canvas bounds
+    if (p.anchorX < -20) p.anchorX = w + 20;
+    if (p.anchorX > w + 20) p.anchorX = -20;
+    if (p.anchorY < -20) p.anchorY = h + 20;
+    if (p.anchorY > h + 20) p.anchorY = -20;
+
+    // Firefly organic drift around anchor
+    const audioMag = 0.5 + freqVal * 0.6 + energy * 0.2;
+    const dx = Math.sin(t * p.freqX + p.phase) * p.ampX * audioMag
+             + Math.sin(t * p.freqX * 2.3 + p.phase * 0.7) * p.ampX * 0.3;
+    const dy = Math.cos(t * p.freqY + p.phase * 1.3) * p.ampY * audioMag
+             + Math.cos(t * p.freqY * 1.7 + p.phase * 0.5) * p.ampY * 0.3;
+
+    let targetX = p.anchorX + dx;
+    let targetY = p.anchorY + dy;
+
+    // ── Beat combo effect ──
+    if (comboIntensity > 0.02) {
+      const ci = comboIntensity;
+      const frac = i / n;
+      const angle2 = (i / n) * Math.PI * 2;
+
+      switch (comboType) {
+        case 0: // Ring — concentric circles
+          { const ringR = 20 + (i % 20) * ((Math.min(w,h) * 0.35) / 20) * ci;
+          const ringA = angle2 + t * 0.3 * ci;
+          targetX = w/2 + Math.cos(ringA) * ringR * (0.5 + 0.5 * ci);
+          targetY = h/2 + Math.sin(ringA) * ringR * (0.5 + 0.5 * ci); }
+          break;
+        case 1: // Burst — radial rays
+          { const rayR = 10 + frac * Math.min(w,h) * 0.4 * ci;
+          targetX = w/2 + Math.cos(angle2) * rayR;
+          targetY = h/2 + Math.sin(angle2) * rayR; }
+          break;
+        case 2: // Vortex — spinning swirl
+          { const swirlR = 10 + Math.min(w,h) * 0.3 * (0.3 + frac * 0.7) * ci;
+          const swirlA = angle2 + t * 1.5 * ci;
+          targetX = w/2 + Math.cos(swirlA) * swirlR;
+          targetY = h/2 + Math.sin(swirlA) * swirlR; }
+          break;
+        case 3: // Cluster — random grouping
+          { const groupIdx = i % 8;
+          const gAngle = (groupIdx / 8) * Math.PI * 2 + t * 0.2;
+          const gDist = 5 + Math.random() * 25 * ci;
+          targetX = w/2 + Math.cos(gAngle + frac * 0.3) * gDist;
+          targetY = h/2 + Math.sin(gAngle + frac * 0.3) * gDist; }
+          break;
+        case 4: // Ripple — wave across field
+          { const ripplePhase = frac * Math.PI * 4 + t * 2 * ci;
+          const rippleR = 15 + Math.sin(ripplePhase) * Math.min(w,h) * 0.15 * ci;
+          targetX = w/2 + Math.cos(angle2) * rippleR;
+          targetY = h/2 + Math.sin(angle2) * rippleR; }
+          break;
+      }
+    }
+
+    // Smooth velocity toward target
+    v.vx += (targetX - p.x) * 0.03;
+    v.vy += (targetY - p.y) * 0.03;
+    v.vx *= 0.94;
+    v.vy *= 0.94;
+    p.x += v.vx;
+    p.y += v.vy;
+
+    // Color gently shifts with music
+    p.hue = (p.hue + 0.03 + freqVal * 0.3 + bassEnergy * 0.1) % 360;
+  }
+
+  // ── Draw connection lines (on combo or high energy) ──
+  if (comboIntensity > 0.1 || energy > 0.2) {
+    const cr = 40 + comboIntensity * 40 + energy * 20;
+    const step = Math.max(1, Math.floor(n / 20));
+    for (let i = 0; i < n; i += step) {
+      for (let j = i + step; j < n; j += step * 2) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < cr) {
+          const a = (1 - dist / cr) * 0.2 * (comboIntensity + energy * 0.3);
+          if (a < 0.01) continue;
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          const hue = (particles[i].hue + particles[j].hue) / 2;
+          ctx.strokeStyle = `hsla(${hue}, 75%, 60%, ${a})`;
+          ctx.lineWidth = 0.3 + comboIntensity * 0.5;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // ── Draw firefly particles ──
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+    const freqIdx = Math.floor((i / n) * bufferLength);
+    const freqVal = freqData[freqIdx] / 256;
+    const t = performance.now() / 1000;
+
+    // Firefly glow pulsing (independent of music — like real fireflies)
+    const glow = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * p.glowSpeed + p.glowPhase));
+    // Audio modulation adds extra brightness
+    const audioGlow = glow + freqVal * 0.3 + comboIntensity * 0.3;
+    const alpha = Math.min(1, 0.2 + audioGlow * 0.5);
+
+    const size = p.size * (0.5 + audioGlow * 0.5 + comboIntensity * 0.3);
+
+    // Glow halo
+    ctx.shadowColor = `hsla(${p.hue}, ${p.sat}%, ${p.lit}%, ${alpha * 0.4})`;
+    ctx.shadowBlur = 6 + audioGlow * 12;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(0.5, size), 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${p.hue}, ${p.sat}%, ${Math.min(90, p.lit + audioGlow * 15)}%, ${alpha})`;
+    ctx.fill();
+
+    // Extra glow center on bright fireflies
+    if (audioGlow > 0.5) {
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${audioGlow * 0.25})`;
+      ctx.fill();
+    }
+  }
+  ctx.shadowBlur = 0;
+}
+function drawIdle() {
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+  ctx.clearRect(0, 0, w, h);
+  const time = performance.now() / 1000;
+
+  // Gentle ambient glow
+  const glow = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w*0.5);
+  glow.addColorStop(0, 'hsla(270, 60%, 50%, 0.04)');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Floating gradient orbs that drift slowly
+  for (let i = 0; i < 6; i++) {
+    const ox = w * (0.1 + 0.8 * ((i * 0.31) % 1)) + Math.sin(time * 0.2 + i * 1.3) * 15;
+    const oy = h * (0.1 + 0.8 * ((i * 0.47) % 1)) + Math.cos(time * 0.25 + i * 1.7) * 12;
+    const os = 12 + Math.sin(time * 0.3 + i) * 4;
+    const og = ctx.createRadialGradient(ox, oy, 0, ox, oy, os);
+    const hue = 260 + i * 20 + Math.sin(time * 0.1 + i) * 10;
+    og.addColorStop(0, `hsla(${hue}, 70%, 70%, ${0.04 + Math.sin(time * 0.2 + i) * 0.015})`);
+    og.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(ox, oy, os, 0, Math.PI * 2);
+    ctx.fillStyle = og;
+    ctx.fill();
+  }
+
+  // Subtle sine wave hint
+  ctx.beginPath();
+  ctx.strokeStyle = 'hsla(270, 50%, 60%, 0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= w; x += 3) {
+    const y = h/2 + Math.sin(x * 0.008 + time * 0.3) * 8;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Text
+  ctx.textAlign = 'center';
+  ctx.font = '13px system-ui';
+  ctx.fillStyle = 'hsla(270, 40%, 60%, 0.25)';
+  ctx.fillText('🎵 拖放音乐文件，自动提取内嵌歌词', w/2, h - 18);
+}
+
+// ─── Mode switching ──────────────────────────────────────────
+document.querySelectorAll('.viz-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.viz-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = parseInt(btn.dataset.mode);
+  });
+});
+
+// ─── Events ──────────────────────────────────────────────────
+playBtn.addEventListener('click', togglePlay);
+fileLabel.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files[0]) loadAudio(e.target.files[0]);
+});
+
+
+
+dropUploadBtn.addEventListener('click', () => fileInput.click());
+
+document.querySelector('.container').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('hidden');
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('dragover'); });
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover', 'hidden');
+  const files = e.dataTransfer.files;
+  if (files.length > 0) {
+    for (const f of files) {
+    }
+    const file = files[0];
+    if (file && (file.type.startsWith('audio/') || file.type.startsWith('video/'))) {
+      loadAudio(file);
+    }
+  }
+});
+
+progressWrap.addEventListener('click', (e) => {
+  const rect = progressWrap.getBoundingClientRect();
+  seekTo(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
+});
+
+volumeSlider.addEventListener('input', () => { gainNode.gain.value = volumeSlider.value; });
+
+// ─── Sample Tracks ───────────────────────────────────────────
+function renderSamples() {
+  sampleTracks.innerHTML = '<span>🎹 测试音色:</span>';
+  const samples = [
+    { name: '🎸 节奏吉他', freq: 120, type: 'sawtooth', duration: 8, lyrics: [
+      [0, '🎸 节奏吉他 — 测试音色'],
+      [2, '听这律动的节奏'],
+      [3.5, '跟着节拍摇晃'],
+      [5, '感受音乐的魔力'],
+      [6.5, '🎸 旋律在空气中流动'],
+    ]},
+    { name: '🎹 钢琴和弦', freq: 261.63, type: 'triangle', duration: 6, lyrics: [
+      [0, '🎹 钢琴和弦 — 测试音色'],
+      [1.5, '温柔的琴声响起'],
+      [3, '每一个音符都在跳动'],
+      [4.5, '🎹 宁静而美好'],
+    ]},
+    { name: '🎻 弦乐', freq: 220, type: 'sine', duration: 8, lyrics: [
+      [0, '🎻 弦乐 — 测试音色'],
+      [2, '悠扬的琴声缓缓流淌'],
+      [4, '如丝绒般柔滑'],
+      [5.5, '🎻 弦音绕梁'],
+    ]},
+    { name: '🎵 琶音', freq: 440, type: 'square', duration: 10, lyrics: [
+      [0, '🎵 琶音 — 测试音色'],
+      [1.5, '电子脉冲的律动'],
+      [3, '高低起伏的旋律线'],
+      [5, '未来感的声音旅程'],
+      [7, '🎵 在节奏中迷失自己'],
+    ]},
+  ];
+  samples.forEach((s) => {
+    const btn = document.createElement('button');
+    btn.className = 'sample-btn';
+    btn.textContent = s.name;
+    btn.addEventListener('click', () => generateTone(s));
+    sampleTracks.appendChild(btn);
+  });
+}
+
+function generateTone(opts) {
+  stopPlayback();
+  isPlaying = false;
+  playBtn.textContent = '▶';
+  playBtn.classList.remove('playing');
+
+  // lyrics removed
+
+  const sampleRate = audioCtx.sampleRate;
+  const duration = opts.duration;
+  const length = sampleRate * duration;
+  const buf = audioCtx.createBuffer(1, length, sampleRate);
+  const data = buf.getChannelData(0);
+
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    let val = 0;
+
+    if (opts.type === 'sine') val = Math.sin(2 * Math.PI * opts.freq * t);
+    else if (opts.type === 'sawtooth') val = 2 * (opts.freq * t % 1) - 1;
+    else if (opts.type === 'triangle') val = 2 * Math.abs(2 * (opts.freq * t % 1) - 1) - 1;
+    else if (opts.type === 'square') val = (opts.freq * t % 1) > 0.5 ? 1 : -1;
+
+    val += 0.3 * Math.sin(2 * Math.PI * opts.freq * 2 * t);
+    val += 0.15 * Math.sin(2 * Math.PI * opts.freq * 3 * t);
+    val += 0.08 * Math.sin(2 * Math.PI * opts.freq * 4 * t);
+
+    const beat = Math.floor(t * 2) % 4;
+    val *= beat === 0 ? 1.2 : beat === 2 ? 0.8 : 0.9;
+    const env = Math.min(1, t * 4) * Math.max(0.1, 1 - (t / duration) * 0.8);
+    val *= env * 0.3;
+
+    data[i] = val;
+  }
+
+  audioBuffer = buf;
+  currentFile = { name: opts.name };
+  trackName.textContent = opts.name;
+  trackArtist.textContent = `${duration}s · 合成音色`;
+  dropZone.classList.add('hidden');
+  timeCurrent.textContent = '0:00';
+  timeTotal.textContent = formatTime(duration);
+  startPlayback(0);
+}
+
+// ─── Keyboard ────────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowRight') { seekTo(Math.min(1, ((audioCtx.currentTime - startTime) / (audioBuffer?.duration || 1)) + 0.05)); }
+  if (e.code === 'ArrowLeft') { seekTo(Math.max(0, ((audioCtx.currentTime - startTime) / (audioBuffer?.duration || 1)) - 0.05)); }
+});
+
+// Init
+animationId = requestAnimationFrame(animate);
+renderSamples();
+document.addEventListener('click', () => {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}, { once: true });
+
+console.log('🎵 韵律波动 · 歌词音乐播放器');
+console.log('📀 自动提取文件内嵌歌词: ID3v2(MP3) + MP4/iTunes 元数据');
+console.log('📄 也支持手动拖放 .lrc 文件');
+</script>
+</body>
+</html>
